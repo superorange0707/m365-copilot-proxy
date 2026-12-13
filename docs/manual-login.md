@@ -24,9 +24,16 @@ pnpm build
 pnpm manual-login
 ```
 
-Open the link it prints in your normal browser and sign in. The browser ends on a blank page whose
-address starts with `https://login.microsoftonline.com/common/oauth2/nativeclient?code=`. Copy the
-whole address, paste it into the terminal and press Enter. The code lasts a few minutes.
+The redirect that carries the code forwards at once to a "This is not the right page" notice
+(`/common/wrongplace`), and the address with the code is not kept in the browser's history. Read it
+from the Network panel:
+
+1. In a new tab of your normal browser open DevTools (`Cmd+Option+I`), go to **Network** and tick
+   **Preserve log**.
+2. Open the printed link in that tab and sign in, until the "not the right page" notice.
+3. Type `nativeclient` in the Network filter, right-click that request, **Copy > Copy URL**. It
+   starts with `https://login.microsoftonline.com/common/oauth2/nativeclient?code=`.
+4. Paste it into the terminal and press Enter. The code lasts a few minutes.
 
 The token is cached in `~/.config/opencode-m365/msal-cache.json` and the proxy refreshes it
 silently from then on. Run the command again when the proxy answers with an authentication error:
