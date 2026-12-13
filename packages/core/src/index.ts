@@ -6,6 +6,7 @@ export {
   loginAutomated,
   loadSecrets,
   forceReauth,
+  beginManualLogin,
 } from "./auth.js";
 
 export { CachePersistenceError } from "./storage.js";

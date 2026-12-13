@@ -85,6 +85,9 @@ answer goes out only with a call from that answer, once that answer's turn has e
   - **or a display and 30 seconds** — set `M365_ENABLE_INTERACTIVE_APPROVAL=1` and sign
     in by hand once. Required if your tenant has [no TOTP option](#if-your-tenant-has-no-totp-option)
     (push-only MFA, FIDO2, Okta/Ping/Duo).
+  - **or no automated browser at all** — if your Chrome is managed and its policy disallows
+    remote debugging, the login window stays on `about:blank`. Run `pnpm manual-login` and
+    paste the redirect URL back: [docs/manual-login.md](docs/manual-login.md).
 
 ### 1. Install
 
