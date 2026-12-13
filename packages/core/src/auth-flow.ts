@@ -32,3 +32,28 @@ export async function retryLogin<T>(
   }
   return null;
 }
+
+/**
+ * The OAuth code in a `nativeclient` redirect URL a person copied from their browser's
+ * address bar (manual sign-in). Throws AAD's own error when the URL carries one, and
+ * refuses a URL from a different sign-in attempt (`state` mismatch).
+ */
+export function codeFromRedirectUrl(pasted: string, expectedState?: string): string {
+  let params: URLSearchParams;
+  try {
+    params = new URL(pasted.trim()).searchParams;
+  } catch {
+    throw new Error("That is not a URL. Copy the whole address bar after sign-in finishes.");
+  }
+  const error = params.get("error");
+  if (error) {
+    const description = params.get("error_description");
+    throw new Error(`AAD ended the sign-in with ${error}${description ? `: ${description}` : ""}`);
+  }
+  const code = params.get("code");
+  if (!code) throw new Error("The URL has no code. Copy the address bar of the blank page sign-in ends on (…/oauth2/nativeclient?code=…).");
+  if (expectedState && params.get("state") !== expectedState) {
+    throw new Error("The URL is from a different sign-in attempt. Open the link printed by this run.");
+  }
+  return code;
+}

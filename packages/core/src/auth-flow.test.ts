@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { awaitLoginCode, retryLogin } from "./auth-flow.js";
+import { awaitLoginCode, codeFromRedirectUrl, retryLogin } from "./auth-flow.js";
 
 describe("awaitLoginCode", () => {
   it("returns the code when capture completes first", async () => {
@@ -52,5 +52,27 @@ describe("retryLogin", () => {
     await expect(retryLogin(attempt, 2, onFailure)).resolves.toBeNull();
     expect(attempt).toHaveBeenCalledTimes(2);
     expect(onFailure).toHaveBeenNthCalledWith(2, 2, expect.any(Error), false);
+  });
+});
+
+describe("codeFromRedirectUrl", () => {
+  const base = "https://login.microsoftonline.com/common/oauth2/nativeclient";
+
+  it("reads the code from a pasted redirect URL", () => {
+    expect(codeFromRedirectUrl(`  ${base}?code=abc.123&state=s1\n`, "s1")).toBe("abc.123");
+  });
+
+  it("refuses a URL from another sign-in attempt", () => {
+    expect(() => codeFromRedirectUrl(`${base}?code=abc&state=other`, "s1")).toThrow(/different sign-in/);
+  });
+
+  it("surfaces AAD's error", () => {
+    expect(() => codeFromRedirectUrl(`${base}?error=access_denied&error_description=AADSTS53003%3A+blocked`))
+      .toThrow("AAD ended the sign-in with access_denied: AADSTS53003: blocked");
+  });
+
+  it("rejects text without a code", () => {
+    expect(() => codeFromRedirectUrl("not a url")).toThrow(/not a URL/);
+    expect(() => codeFromRedirectUrl(base)).toThrow(/no code/);
   });
 });

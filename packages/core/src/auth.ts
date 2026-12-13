@@ -39,7 +39,7 @@ export function getImageArtifactToken(): Promise<string | null> {
 
 import { createLogger } from "./log.js";
 import { edgeLoginEnabled, getAuthCodeViaEdge } from "./edge-login.js";
-import { awaitLoginCode, retryLogin } from "./auth-flow.js";
+import { awaitLoginCode, codeFromRedirectUrl, retryLogin } from "./auth-flow.js";
 const log = createLogger("auth");
 
 const CONFIG_DIR = join(homedir(), ".config", "opencode-m365");
@@ -139,6 +139,31 @@ async function loginViaEdge(scopes: string[]): Promise<string> {
   const result = await app.acquireTokenByCode({ code, scopes, redirectUri: REDIRECT_URI, codeVerifier: verifier });
   saveCache(app);
   return result.accessToken;
+}
+
+/**
+ * Manual sign-in, for machines where no browser can be automated (managed Chrome with
+ * remote debugging disallowed by policy, so Playwright and Selenium both hang on
+ * about:blank). The person opens `authUrl` in their own browser, signs in, and pastes
+ * back the `nativeclient` URL it ends on; `finish` redeems its code and fills the same
+ * MSAL cache every other login does, so the proxy then refreshes silently.
+ */
+export async function beginManualLogin(): Promise<{
+  authUrl: string;
+  finish: (redirectUrl: string) => Promise<string>;
+}> {
+  const app = getApp();
+  const { authUrl, verifier, state } = await buildAuthUrlForScopes(app, SCOPES);
+  return {
+    authUrl,
+    finish: async (redirectUrl) => {
+      const code = codeFromRedirectUrl(redirectUrl, state);
+      const result = await app.acquireTokenByCode({ code, scopes: SCOPES, redirectUri: REDIRECT_URI, codeVerifier: verifier });
+      saveCache(app);
+      log.info(`Manual login succeeded as ${result.account?.username}`);
+      return result.account?.username ?? "";
+    },
+  };
 }
 
 // --- Shared automated browser login ---
@@ -930,7 +955,7 @@ async function doGetToken(): Promise<string> {
   if (!secrets) {
     if (canPromptHuman) return loginInteractiveForScopes(SCOPES);
     throw new Error(
-      "No cached token and no secrets.json — cannot authenticate. Provide email/password/mfaSecret for automated login, or set M365_ENABLE_INTERACTIVE_APPROVAL=1 to sign in by hand in a visible browser (needed for tenants without TOTP: push-only MFA, FIDO2, Okta/Ping/Duo).",
+      "No cached token and no secrets.json — cannot authenticate. Provide email/password/mfaSecret for automated login, or set M365_ENABLE_INTERACTIVE_APPROVAL=1 to sign in by hand in a visible browser (needed for tenants without TOTP: push-only MFA, FIDO2, Okta/Ping/Duo). Where no browser can be automated (remote debugging disallowed by policy), run `pnpm manual-login`.",
     );
   }
   if (!canPromptHuman) {
